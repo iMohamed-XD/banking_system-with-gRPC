@@ -1,0 +1,4 @@
+{
+  "alice": {"password": "wonderland", "account_id": "1001"},
+  "bob": {"password": "builder", "account_id": "1002"}
+}

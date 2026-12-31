@@ -1,128 +1,42 @@
-# Banking System with gRPC
+# Banking System gRPC Demo
 
-A simple terminal-based banking simulation built with Python and gRPC. The project demonstrates how a client communicates with a Gateway, and how the Gateway routes requests to three independent microservices.
+This demo has a client, a gateway, and three small backend services. Each process runs locally on its own port.
 
-The focus is on learning **gRPC, Protocol Buffers, and service-to-service communication**—not building a production banking system.
+## Start it
 
-## Architecture
+Install dependencies with `python -m pip install -e .`, then generate all protobuf modules:
 
-```text
-                  Terminal Client
-                        |
-                       gRPC
-                        |
-                     Gateway
-                  /     |      \
-               gRPC   gRPC    gRPC
-                /       |        \
-          Auth Service Account  Transaction
-                         Service  Service
-             |             |        |
-         users.json   accounts.json transactions.json
+```powershell
+python -m grpc_tools.protoc -I proto --python_out=proto --grpc_python_out=proto proto/gateway.proto proto/auth.proto proto/account.proto proto/transaction.proto
 ```
 
-- The terminal client sends requests to the Gateway.
-- The Gateway forwards each request to the appropriate service.
-- Services communicate through gRPC when one needs another service.
-- Each service owns its own JSON file and does not directly access another service's database.
+Open five terminals in the project root and run one command in each:
 
-## Services
-
-### Gateway
-
-**File:** `gateway/server.py`
-
-The Gateway exposes the system's client-facing gRPC interface. It receives requests from the terminal client and forwards them to the relevant microservice. It contains routing logic, not the core banking logic.
-
-### Auth Service
-
-**Files:**
-- `auth_service/server.py` — Implements user registration and login operations.
-- `auth_service/database.py` — Loads and saves user records.
-- `auth_service/users.json` — Stores registered users.
-
-### Account Service
-
-**Files:**
-- `account_service/server.py` — Implements account-related operations, such as creating accounts and checking balances.
-- `account_service/database.py` — Loads and saves account records.
-- `account_service/accounts.json` — Stores account information and balances.
-
-### Transaction Service
-
-**Files:**
-- `transaction_service/server.py` — Implements transfers and transaction-history operations. It can call the Account Service over gRPC when needed.
-- `transaction_service/database.py` — Loads and saves transaction records.
-- `transaction_service/transactions.json` — Stores transaction details.
-
-### Terminal Client
-
-**File:** `client/client.py`
-
-Provides a text-based menu for users to interact with the system. It sends gRPC requests to the Gateway and displays the responses.
-
-## Protocol Buffer Definitions
-
-The `proto/` directory contains the `.proto` files that define the gRPC communication contracts:
-
-- `auth.proto` — Authentication service methods and request/response messages.
-- `account.proto` — Account service methods and request/response messages.
-- `transaction.proto` — Transfer and transaction-history methods and messages.
-- `gateway.proto` — The methods exposed by the Gateway to the terminal client.
-
-A `.proto` file defines the RPC methods and the structure of messages exchanged between services. The Protobuf compiler generates Python message classes and gRPC client/server interfaces from these definitions.
-
-## Technologies
-
-- Python
-- gRPC (`grpcio`)
-- Protocol Buffers (`grpcio-tools`)
-- JSON files for simple data persistence
-- `uv` for dependency and environment management
-
-## Setup
-
-Clone the repository and enter its directory:
-
-```bash
-git clone https://github.com/iMohamed-XD/banking_system-with-gRPC.git
-cd banking_system-with-gRPC
+```powershell
+python auth_service/server.py
+python account_service/server.py
+python transaction_service/server.py
+python gateway/server.py
+python client/client.py
 ```
 
-Install dependencies:
+Demo users are `alice` / `wonderland` (account 1001) and `bob` / `builder` (account 1002). User data, balances, and transfer history are stored in the JSON files in each service folder, so balances and history survive restarts. A transfer of 1250 cents means $12.50.
 
-```bash
-uv sync
-```
+## Request path
 
-## Generate gRPC Python Code
+`client -> gateway:50051 -> AuthService:50052 / AccountService:50053 / TransactionService:50054`
 
-Run this from the project root whenever a `.proto` file is created or changed:
+The client logs in through the gateway. The gateway forwards credentials to AuthService. For balance requests it calls AccountService. For transfers it asks AccountService to validate and atomically change balances, then asks TransactionService to record the successful transfer.
 
-```bash
-uv run python -m grpc_tools.protoc -I proto --python_out=proto --grpc_python_out=proto proto/auth.proto proto/account.proto proto/transaction.proto proto/gateway.proto
-```
+## Code guide
 
-This generates the Python Protobuf message classes and gRPC stubs/interfaces used by the services and client.
+- `proto/*.proto`: contracts. `service` lists callable RPCs; each `rpc` names one request and response type. `message` defines typed fields. Field numbers are the stable wire identifiers; `int64` cents avoids floating point money arithmetic.
+- `proto/*_pb2.py`: generated request and response message classes.
+- `proto/*_pb2_grpc.py`: generated client stubs and server registration interfaces. Regenerate these after editing a proto; do not hand-edit them.
+- `auth_service/server.py`: loads `users.json` through `UserDatabase`. `Auth.Login` checks credentials and returns a success flag, message, and account ID. `serve` creates a thread-pool gRPC server, registers the implementation, binds port 50052, starts it, and waits. `users.json` contains the sample users and demo passwords.
+- `account_service/server.py`: uses `AccountDatabase` to read and update `accounts.json`. `GetBalance` returns a balance or not-found result. `AdjustBalance` validates account existence, same-account transfers, positive amount, and sufficient funds; then it writes the debit and credit together. The database lock prevents concurrent requests in this process from interleaving those changes. Balances are integer cents.
+- `transaction_service/server.py`: uses `TransactionDatabase` to append successful transfer records to `transactions.json`. `RecordTransfer` assigns an increasing demo ID and stores account IDs and cents. Its `serve` registers the service on port 50054.
+- `gateway/server.py`: imports all four contracts. `BankGateway.__init__` creates backend stubs, which are client proxies to the three service ports. `Login` forwards credentials and maps the user ID to the public account ID. `GetBalance` forwards the account lookup and maps the reply. `Transfer` forwards the balance adjustment, records it only on success, and returns balances. `serve` registers the public gateway on port 50051.
+- `client/client.py`: connects to the gateway, builds a stub, logs in, exits if login fails, requests a balance, transfers $12.50 to account 1002, and requests the balance again. `money` formats cents for display.
 
-## Running
-
-Start the three services and the Gateway in separate terminals, then run the client. The exact startup commands and ports depend on the implementation.
-
-Example client command:
-
-```bash
-uv run python client/client.py
-```
-
-## Project Goal
-
-This project is an educational demonstration of:
-
-- gRPC Remote Procedure Calls (RPC)
-- Protobuf message definitions and serialization
-- Client–Gateway–Service communication
-- Communication between independent microservices
-- Simple JSON-based persistence
-
-It is a small banking simulation for learning network protocols, not a real or production-ready banking system.
+All proto files use `syntax = "proto3"`; `package banking` namespaces the RPC paths. A request and response message are serialized by the generated code and sent over gRPC/HTTP/2. This is a learning demo: it uses local insecure transport and plaintext sample passwords, so it is not production banking software.

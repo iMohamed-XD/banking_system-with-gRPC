@@ -1,0 +1,20 @@
+[
+  {
+    "transaction_id": "TX0001",
+    "from_account": "1001",
+    "to_account": "1002",
+    "amount_cents": 1250
+  },
+  {
+    "transaction_id": "TX0002",
+    "from_account": "1002",
+    "to_account": "1001",
+    "amount_cents": 1300
+  },
+  {
+    "transaction_id": "TX0003",
+    "from_account": "1002",
+    "to_account": "1001",
+    "amount_cents": 1500
+  }
+]

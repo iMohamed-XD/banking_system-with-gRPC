@@ -1,0 +1,5 @@
+syntax = "proto3";
+package banking;
+service TransactionService { rpc RecordTransfer (TransferRecordRequest) returns (TransferRecordReply); }
+message TransferRecordRequest { string from_account = 1; string to_account = 2; int64 amount_cents = 3; }
+message TransferRecordReply { bool success = 1; string message = 2; string transaction_id = 3; }

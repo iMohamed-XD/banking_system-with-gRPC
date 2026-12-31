@@ -1,0 +1,5 @@
+syntax = "proto3";
+package banking;
+service AuthService { rpc Login (AuthLoginRequest) returns (AuthLoginReply); }
+message AuthLoginRequest { string username = 1; string password = 2; }
+message AuthLoginReply { bool success = 1; string message = 2; string user_id = 3; }
