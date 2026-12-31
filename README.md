@@ -40,3 +40,7 @@ The client logs in through the gateway. The gateway forwards credentials to Auth
 - `client/client.py`: connects to the gateway, builds a stub, logs in, exits if login fails, requests a balance, transfers $12.50 to account 1002, and requests the balance again. `money` formats cents for display.
 
 All proto files use `syntax = "proto3"`; `package banking` namespaces the RPC paths. A request and response message are serialized by the generated code and sent over gRPC/HTTP/2. This is a learning demo: it uses local insecure transport and plaintext sample passwords, so it is not production banking software.
+
+## WireShark packets
+
+`tcp.port >= 50051 && tcp.port <= 50054 && (tcp contains "BankGateway" || tcp contains "successful" || tcp contains "retrieved" || tcp contains "recorded")`

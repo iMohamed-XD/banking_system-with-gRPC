@@ -16,5 +16,11 @@
     "from_account": "1002",
     "to_account": "1001",
     "amount_cents": 1500
+  },
+  {
+    "transaction_id": "TX0004",
+    "from_account": "1002",
+    "to_account": "1001",
+    "amount_cents": 1700
   }
 ]
